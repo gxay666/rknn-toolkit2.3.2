@@ -40,11 +40,12 @@
 //
 //M*/
 
-#ifndef OPENCV_VIDEOSTAB_FRAME_SOURCE_HPP
-#define OPENCV_VIDEOSTAB_FRAME_SOURCE_HPP
+#ifndef OPENCV_VIDEOSTAB_OUTLIER_REJECTION_HPP
+#define OPENCV_VIDEOSTAB_OUTLIER_REJECTION_HPP
 
 #include <vector>
 #include "opencv2/core.hpp"
+#include "opencv2/videostab/motion_core.hpp"
 
 namespace cv
 {
@@ -54,36 +55,42 @@ namespace videostab
 //! @addtogroup videostab
 //! @{
 
-class CV_EXPORTS IFrameSource
+class CV_EXPORTS IOutlierRejector
 {
 public:
-    virtual ~IFrameSource() {}
-    virtual void reset() = 0;
-    virtual Mat nextFrame() = 0;
+    virtual ~IOutlierRejector() {}
+
+    virtual void process(
+            Size frameSize, InputArray points0, InputArray points1, OutputArray mask) = 0;
 };
 
-class CV_EXPORTS NullFrameSource : public IFrameSource
+class CV_EXPORTS NullOutlierRejector : public IOutlierRejector
 {
 public:
-    virtual void reset() CV_OVERRIDE {}
-    virtual Mat nextFrame() CV_OVERRIDE { return Mat(); }
+    virtual void process(
+            Size frameSize, InputArray points0, InputArray points1, OutputArray mask) CV_OVERRIDE;
 };
 
-class CV_EXPORTS VideoFileSource : public IFrameSource
+class CV_EXPORTS TranslationBasedLocalOutlierRejector : public IOutlierRejector
 {
 public:
-    VideoFileSource(const String &path, bool volatileFrame = false);
+    TranslationBasedLocalOutlierRejector();
 
-    virtual void reset() CV_OVERRIDE;
-    virtual Mat nextFrame() CV_OVERRIDE;
+    void setCellSize(Size val) { cellSize_ = val; }
+    Size cellSize() const { return cellSize_; }
 
-    int width();
-    int height();
-    int count();
-    double fps();
+    void setRansacParams(RansacParams val) { ransacParams_ = val; }
+    RansacParams ransacParams() const { return ransacParams_; }
+
+    virtual void process(
+            Size frameSize, InputArray points0, InputArray points1, OutputArray mask) CV_OVERRIDE;
 
 private:
-    Ptr<IFrameSource> impl;
+    Size cellSize_;
+    RansacParams ransacParams_;
+
+    typedef std::vector<int> Cell;
+    std::vector<Cell> grid_;
 };
 
 //! @}
